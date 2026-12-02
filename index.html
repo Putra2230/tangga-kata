@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TANGGA KATA — Chain Ladder Word Game</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --ink:#f1f5f9; --mut:#94a3b8;
+    --acc:#f59e0b; --good:#22c55e; --bad:#ef4444; --line:#334155; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    min-height:100vh; display:flex; justify-content:center; padding:18px 12px; }
+  .wrap { width:100%; max-width:640px; }
+  h1 { margin:0; font-size:34px; letter-spacing:2px; }
+  h1 span { color:var(--acc); }
+  .sub { color:var(--mut); margin:4px 0 14px; }
+  .panel { background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:16px; margin-bottom:12px; }
+  .ladder { display:flex; gap:6px; margin:10px 0 4px; }
+  .rung { flex:1; text-align:center; padding:8px 0; border-radius:8px;
+    background:#0f172a; border:1px solid var(--line); color:var(--mut);
+    font-weight:700; font-size:13px; }
+  .rung.done { background:#14532d; border-color:var(--good); color:#bbf7d0; }
+  .rung.now { background:var(--acc); border-color:var(--acc); color:#1c1005; }
+  .stats { display:flex; justify-content:space-between; gap:8px;
+    font-size:15px; flex-wrap:wrap; }
+  .stats b { font-size:20px; }
+  .hearts { font-size:20px; letter-spacing:2px; }
+  .timerbar { height:10px; background:#0f172a; border-radius:6px;
+    overflow:hidden; margin-top:10px; border:1px solid var(--line); }
+  .timerfill { height:100%; background:var(--good); width:100%;
+    transition:width .3s linear; }
+  .timerfill.low { background:var(--bad); }
+  .prompt { font-size:21px; font-weight:700; margin:6px 0 2px; }
+  .prompt .big { color:var(--acc); font-size:26px; }
+  .chain { color:var(--mut); font-size:14px; min-height:20px;
+    word-break:break-all; }
+  .chain b { color:var(--ink); }
+  form { display:flex; gap:8px; margin-top:12px; }
+  input[type=text] { flex:1; padding:13px 14px; font-size:20px;
+    border-radius:10px; border:2px solid var(--line); background:#0f172a;
+    color:var(--ink); text-transform:lowercase; outline:none; }
+  input[type=text]:focus { border-color:var(--acc); }
+  button { padding:13px 18px; font-size:16px; font-weight:700;
+    border-radius:10px; border:0; cursor:pointer; background:var(--acc);
+    color:#1c1005; }
+  button.ghost { background:#0f172a; color:var(--ink);
+    border:1px solid var(--line); }
+  button:disabled { opacity:.45; cursor:default; }
+  #msg { margin-top:12px; padding:12px 14px; border-radius:10px;
+    font-size:16px; line-height:1.45; min-height:48px; }
+  #msg.good { background:#14532d; }
+  #msg.bad { background:#7f1d1d; }
+  #msg.info { background:#1e3a5f; }
+  .row { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .rules { font-size:14.5px; line-height:1.55; color:#cbd5e1; }
+  .rules li { margin-bottom:6px; }
+  .over { text-align:center; }
+  .over .final { font-size:44px; font-weight:800; color:var(--acc); }
+  .hidden { display:none !important; }
+  footer { color:var(--mut); font-size:12.5px; text-align:center; margin-top:6px; }
+  kbd { background:#0f172a; border:1px solid var(--line); border-radius:5px;
+    padding:1px 6px; font-family:inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TANGGA <span>KATA</span></h1>
+  <p class="sub">Chain Ladder — climb the word ladder, one letter longer each rung.</p>
+
+  <div class="panel">
+    <div class="ladder" id="ladder"></div>
+    <div class="stats">
+      <div>Score <b id="score">0</b></div>
+      <div>Streak <b id="streak">0</b></div>
+      <div class="hearts" id="hearts"></div>
+      <div>⏱ <b id="clock">30</b>s</div>
+    </div>
+    <div class="timerbar"><div class="timerfill" id="timerfill"></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="prompt" id="prompt"></div>
+    <div class="chain" id="chain"></div>
+    <form id="form" autocomplete="off">
+      <input id="word" type="text" placeholder="type your word…" maxlength="8"
+             autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button type="submit" id="go">Climb ⏎</button>
+    </form>
+    <div id="msg" class="info"></div>
+    <div class="row">
+      <button class="ghost" id="hint" type="button">💡 Hint (−25 pts)</button>
+      <button class="ghost" id="restart" type="button">↻ Restart</button>
+    </div>
+  </div>
+
+  <div class="panel over hidden" id="over">
+    <h2 id="overtitle">Game over!</h2>
+    <div>Final score</div>
+    <div class="final" id="finalscore">0</div>
+    <div id="overdetail"></div>
+    <div class="row" style="justify-content:center">
+      <button id="again" type="button">↻ Climb again</button>
+    </div>
+  </div>
+
+  <div class="panel rules">
+    <b>How to play</b>
+    <ol>
+      <li>Start with <b>any 3-letter word</b>. Each next word must be <b>exactly one
+        letter longer</b> than the last — 3 → 4 → 5 → 6 → 7 → 8.</li>
+      <li>Each word must <b>start with the last letter</b> of the word before it.
+        <i>cat → tiger → rabbit → …</i></li>
+      <li>Reach an <b>8-letter word to hit the summit</b> (+100 bonus), then keep
+        climbing at 8 letters for endless bonus points.</li>
+      <li>The <b>timer shrinks every rung</b> (30s → 12s). A wrong word, a word
+        that is not in the dictionary, or a timeout costs <b>one of 3 lives</b>.</li>
+      <li><b>Dead-end rule:</b> if no word of the next length starts with the
+        letter you landed on, that rung is <b>free</b> — any word of that length
+        works. No unfair losses.</li>
+      <li>Score: word length × 10 + seconds left × 2, plus a streak bonus.
+        Hint (−25 pts) reveals one valid word. Best score is saved on this device.</li>
+    </ol>
+    <p>Controls: type the word, press <kbd>Enter</kbd> (or Climb). <kbd>H</kbd> = hint,
+      <kbd>R</kbd> = restart. Fully offline — no network, no account, no setup.</p>
+  </div>
+
+  <footer>TANGGA KATA · a word game about climbing, not guessing ·
+    built for the make.fun bounty “Build a Word Game People Want to Play”.</footer>
+</div>
+
+<script src="words.js"></script>
+<script src="game.js"></script>
+<script>
+(function () {
+  var BEST_KEY = "tangga-kata.best";
+  var state = TanggaKata.newGame();
+  var timerId = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var ladderEl = $("ladder"), scoreEl = $("score"), streakEl = $("streak"),
+      heartsEl = $("hearts"), clockEl = $("clock"), fillEl = $("timerfill"),
+      promptEl = $("prompt"), chainEl = $("chain"), msgEl = $("msg"),
+      wordInput = $("word"), overEl = $("over");
+
+  function best() {
+    try { return Number(localStorage.getItem(BEST_KEY) || 0); } catch (e) { return 0; }
+  }
+  function saveBest(v) {
+    try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {}
+  }
+
+  function render() {
+    var total = TanggaKata.timeForRung(state.rung);
+    scoreEl.textContent = state.score;
+    streakEl.textContent = "×" + state.streak;
+    heartsEl.textContent = "❤".repeat(Math.max(0, state.lives)) +
+      "🤍".repeat(Math.max(0, 3 - state.lives));
+    clockEl.textContent = state.timeLeft;
+    fillEl.style.width = Math.max(0, state.timeLeft / total * 100) + "%";
+    fillEl.className = "timerfill" + (state.timeLeft <= 5 ? " low" : "");
+    promptEl.innerHTML = state.status === "over" ? "Game over." :
+      (state.requiredStart
+        ? 'Rung ' + state.rung + ': a <span class="big">' + state.targetLen +
+          '-letter</span> word starting with <span class="big">' +
+          state.requiredStart.toUpperCase() + '</span>'
+        : 'Rung ' + state.rung + ': <span class="big">any ' + state.targetLen +
+          '-letter word</span>' + (state.freeRung ? ' <span class="big">(FREE rung!)</span>' : ''));
+    chainEl.innerHTML = state.used.length
+      ? "Your chain: " + state.used.map(function (w, i) {
+          return i === state.used.length - 1 ? "<b>" + w + "</b>" : w;
+        }).join(" → ")
+      : "No words yet — the ladder is waiting.";
+    msgEl.textContent = state.message + (state.status !== "over" && best()
+      ? "  Best score: " + best() + "." : "");
+    msgEl.className = state.messageKind;
+    var html = "";
+    for (var len = 3; len <= 8; len++) {
+      var cls = "rung";
+      if (len < state.targetLen || (state.status !== "over" && state.summitReached && len === 8)) cls += " done";
+      if (len === state.targetLen && state.status !== "over") cls += " now";
+      html += '<div class="' + cls + '">' + len + '</div>';
+    }
+    ladderEl.innerHTML = html;
+    wordInput.disabled = state.status === "over";
+    $("go").disabled = state.status === "over";
+    $("hint").disabled = state.status === "over";
+    overEl.classList.toggle("hidden", state.status !== "over");
+    if (state.status === "over") {
+      $("overtitle").textContent = state.summitReached
+        ? "You reached the summit! 🏔" : "Game over!";
+      $("finalscore").textContent = state.score;
+      var b = best();
+      $("overdetail").textContent = state.used.length + " words climbed · best streak ×" +
+        state.bestStreak + " · hints used: " + state.hintsUsed +
+        (state.score >= b && state.score > 0 ? " · NEW BEST! 🏆" : " · best: " + b);
+      if (state.score > b) saveBest(state.score);
+    }
+  }
+
+  function tick() {
+    if (state.status === "over") return;
+    state.timeLeft -= 1;
+    if (state.timeLeft <= 0) TanggaKata.timeout(state);
+    render();
+  }
+  function startTimer() {
+    stopTimer();
+    timerId = setInterval(tick, 1000);
+  }
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+  function reset() {
+    state = TanggaKata.newGame();
+    wordInput.value = "";
+    render();
+    startTimer();
+    wordInput.focus();
+  }
+
+  $("form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (state.status === "over") return;
+    TanggaKata.submitWord(state, wordInput.value);
+    wordInput.value = "";
+    render();
+    wordInput.focus();
+  });
+  $("hint").addEventListener("click", function () {
+    TanggaKata.hint(state);
+    render();
+    wordInput.focus();
+  });
+  $("restart").addEventListener("click", reset);
+  $("again").addEventListener("click", reset);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "h" || e.key === "H") { TanggaKata.hint(state); render(); }
+    if (e.key === "r" || e.key === "R") { reset(); }
+  });
+
+  render();
+  startTimer();
+})();
+</script>
+</body>
+</html>
