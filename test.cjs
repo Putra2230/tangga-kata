@@ -3,8 +3,8 @@
 // timeout, lives running out, restart, hint cost, free-rung helper.
 const assert = require("assert");
 const fs = require("fs");
-const WORDS = require("./words.js");
-const G = require("./game.js");
+const WORDS = require("./game/words.js");
+const G = require("./game/game.js");
 
 let pass = 0;
 function t(name, fn) {
@@ -202,7 +202,7 @@ t("prompt() describes rung + required letter", () => {
 
 // 16. index.html wires the game: script order + no external URLs.
 t("index.html: local scripts only, no external assets", () => {
-  const html = fs.readFileSync("index.html", "utf8");
+  const html = fs.readFileSync("game/index.html", "utf8");
   assert.ok(html.includes('<script src="words.js">'), "missing words.js");
   assert.ok(html.includes('<script src="game.js">'), "missing game.js");
   assert.ok(!/https?:\/\//.test(html.replace(/make\.fun/g, "")), "external URL in page");
